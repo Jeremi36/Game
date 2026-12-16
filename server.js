@@ -24,8 +24,9 @@ async function init(){
  const r=runs.get(id)
  if(req.url!=='/finish'||!r||!Array.isArray(taps)||taps.length>250||taps.some((t,i)=>!Number.isInteger(t)||t<0||t>=30000||(i&&t-taps[i-1]<120)))return send({},400)
  const age=Date.now()-r.time
- if(age<29900||age>120000)return send({},400)
- const {score}=round(r.seed,taps,30000),key=r.name.toLowerCase()
+ const {score,deadline,invalid}=round(r.seed,taps,30000)
+ if(invalid||age<deadline-100||age>120000)return send({},400)
+ const key=r.name.toLowerCase()
  if(db)await db.query('INSERT INTO orbit_scores VALUES ($1,$2,$3) ON CONFLICT(nickname) DO UPDATE SET score=greatest(orbit_scores.score,excluded.score)',[key,r.name,score])
  else if(!local.has(key)||local.get(key).score<score)local.set(key,{name:r.name,score})
  runs.delete(id);return send({score})

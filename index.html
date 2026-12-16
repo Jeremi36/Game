@@ -18,7 +18,7 @@ ol{padding:0;max-height:430px;overflow:auto}li{padding:13px 5px;border-bottom:1p
 <article><section>
 <div class="row"><small>ZEIT <b id="timer">30.0</b> s</small><small id="combo">0 IN FOLGE</small></div>
 <canvas width="800" height="800" aria-label="Spielring"></canvas>
-<p id="info">Tippe, wenn der Punkt im grünen Feld ist. Pink gibt doppelte Punkte!</p>
+<p id="info">Tippe, wenn der Punkt im grünen Feld ist. Pink zählt doppelt. Daneben kostet 0,5 s!</p>
 <form><input aria-label="Spitzname" required maxlength="16" placeholder="Spitzname" autocomplete="off"><button id="go">Start ▶</button></form>
 <p id="hint">Tippen · Klicken · Leertaste</p></section>
 <aside><h2>Rangliste</h2><small id="mode">VERBINDE …</small><ol></ol><p>Pro Name zählt der beste Versuch. Nutze einen eigenen Spitznamen ohne Leerzeichen.</p></aside></article></main>
@@ -26,19 +26,22 @@ ol{padding:0;max-height:430px;overflow:auto}li{padding:13px 5px;border-bottom:1p
 /*engine*/
 function simulate(seed,taps,now){
  let angle=0,target=1.5,last=0,score=0,combo=0,feedback='',width=.55
- const speed=t=>.0024*t+.00000004*t*t
+ let speed=.0024, deadline=30000, hits=0
  for(const t of taps){
- angle+=speed(t)-speed(last);last=t
+ if(t>=deadline)return {invalid:true}
+ angle+=speed*(t-last);last=t
  const d=Math.acos(Math.cos(angle-target))
  if(d<=width){
  const pts=(d<=width*.3?200:100)+Math.min(combo,10)*10
  score+=pts;combo++;feedback=(d<=width*.3?'PERFEKT ':'')+'+'+pts
  seed=seed*16807%2147483647
  target=angle+1.6+seed/2147483647*3.1
- width=Math.max(.35,width-.009)
- }else{score=Math.max(0,score-50);combo=0;feedback='DANEBEN −50'}
+ hits++
+ if(hits%2)width=.24+(width-.24)*.95
+ else speed+=(.006-speed)*.065
+ }else{deadline=Math.max(t,deadline-500);combo=0;feedback='−0,5 s'}
  }
- return {angle:angle+speed(now)-speed(last),target,width,score,combo,feedback,last}
+ return {deadline,speed,angle:angle+speed*(Math.min(now,deadline)-last),target,width,score,combo,feedback,last}
 }
 /*engine*/
 const $=s=>document.querySelector(s),c=$('canvas'),ctx=c.getContext('2d'),nick=$('input'),go=$('#go'),info=$('#info'),hint=$('#hint')
@@ -93,9 +96,10 @@ function frame(){
  if(!playing){if(!run)draw({...simulate(1,[],0),angle:performance.now()*.001},0)}
  else{
  const t=Math.floor(performance.now()-start)
- $('#timer').textContent=(Math.max(0,30000-t)/1000).toFixed(1)
- const s=simulate(run.seed,taps,t);draw(s,t)
- if(t>=30000)finish(s.score)
+ const s=simulate(run.seed,taps,t)
+ $('#timer').textContent=(Math.ceil(Math.max(0,s.deadline-t)/100)/10).toFixed(1)
+ draw(s,t)
+ if(t>=s.deadline)finish(s.score)
  }
  requestAnimationFrame(frame)
 }
@@ -111,13 +115,13 @@ $('form').onsubmit=async e=>{
  run=offline?{seed:Math.floor(Math.random()*1e9)+1}:await api('/start',{name:nick.value})
  try{localStorage.orbit=nick.value}catch{}
  taps=[];playing=true;start=performance.now();go.disabled=false;go.textContent='TIPPEN!'
- document.body.className='play';info.textContent='Grün +100 · Pink +200 · Daneben −50';hint.textContent='Treffer in Folge bringen bis zu 100 Extrapunkte.'
+ document.body.className='play';info.textContent='Grün +100 · Pink +200 · Daneben −0,5 s';hint.textContent='Jeder Treffer macht das Feld kleiner oder den Punkt schneller.'
  }catch{go.disabled=nick.disabled=false;go.textContent='Start ▶';hint.textContent='Start fehlgeschlagen. Versuch es erneut.'}
  busy=false
 }
 function tap(){
  const t=Math.floor(performance.now()-start)
- if(!playing||t<0||t>=30000||t-(taps.at(-1)??-120)<120)return
+ if(!playing||t<0||t>=simulate(run.seed,taps,t).deadline||t-(taps.at(-1)??-120)<120)return
  taps.push(t);const s=simulate(run.seed,taps,t);beep(s.combo?480+Math.min(s.combo,12)*40:135)
 }
 c.onpointerdown=tap

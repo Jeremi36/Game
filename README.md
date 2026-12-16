@@ -1,6 +1,6 @@
 # Orbit Rush
 
-30 Sekunden, ein Ring und ein immer schnellerer Punkt. Tippe auf den Ring oder die Taste darunter, klicke oder drücke die Leertaste. Grün bringt 100 Punkte, Pink 200. Jeder vorherige Treffer in Folge zählt 10 extra, maximal 100. Ein Fehlversuch kostet 50 Punkte und beendet die Serie.
+30 Sekunden, ein Ring und ein immer schnellerer Punkt. Tippe auf den Ring oder die Taste darunter, klicke oder drücke die Leertaste. Grün bringt 100 Punkte, Pink 200. Jeder vorherige Treffer in Folge zählt 10 extra, maximal 100. Nach jedem Treffer wird abwechselnd das Feld kleiner oder der Punkt schneller. Ein Fehlversuch kostet 0,5 Sekunden und beendet die Serie.
 
 ## Online stellen
 
