@@ -13,12 +13,17 @@ button:active{transform:scale(.97)}#sound{flex:none;background:#24233e;color:whi
 p{font-size:14px;color:#c7c6de;margin:10px 0 16px}h2{margin:0 0 6px;font-size:23px}
 ol{padding:0;max-height:430px;overflow:auto}li{padding:13px 5px;border-bottom:1px solid #292941;gap:12px}li span{flex:1;overflow-wrap:anywhere}li:first-child{color:#ffdc76}li.me{background:#292549}strong{font: bold 18px monospace}
 @media(max-width:700px){article{display:block;margin-top:12px}aside{margin-top:14px}section,aside{padding:16px}main{padding:12px 0}canvas{width:min(100%,44svh)}body.play aside{display:none}}
+nav{display:flex;gap:6px;margin-top:16px;background:#141529;padding:5px;border-radius:16px}
+nav a{flex:1;text-align:center;padding:10px;text-decoration:none;color:#b8bad9;font-weight:800;border-radius:12px}
+nav a.active{background:#39335d;color:white}body.play nav{display:none}
+#pad{display:flex;gap:6px;margin:12px 0;touch-action:none}#pad button{font-size:22px;padding:8px;background:#34365b;color:white}
+#pad[hidden]{display:none}body.snake canvas{margin:12px auto;border:2px solid #625a97;border-radius:10px;width:min(100%,40svh)}
 </style>
-<main><header><h1>◉ ORBIT <i>RUSH</i></h1><button id="sound">Ton aus</button></header>
+<main><header><h1>◉ ORBIT <i>RUSH</i></h1><button id="sound">Ton aus</button></header><nav><a href="?game=orbit">◉ Orbit Rush</a><a href="?game=snake">◆ Snake</a></nav>
 <article><section>
 <div class="row"><small>ZEIT <b id="timer">30.0</b> s</small><small id="combo">0 IN FOLGE</small></div>
-<canvas width="800" height="800" aria-label="Spielring"></canvas>
-<p id="info">Tippe, wenn der Punkt im grünen Feld ist. Pink zählt doppelt. Daneben kostet 0,5 s!</p>
+<canvas width="800" height="800" aria-label="Spielring"></canvas><div hidden id="pad"><button>←</button><button>↑</button><button>↓</button><button>→</button></div>
+<p id="info">Tippe, wenn der Punkt im grünen Feld ist. Pink zählt doppelt. <b style="color:#ffdf32">Gelb gibt 400 Punkte und +0,5 s!</b></p>
 <form><input aria-label="Spitzname" required maxlength="16" placeholder="Spitzname" autocomplete="off"><button id="go">Start ▶</button></form>
 <p id="hint">Tippen · Klicken · Leertaste</p></section>
 <aside><h2>Rangliste</h2><small id="mode">VERBINDE …</small><ol></ol><p>Pro Name zählt der beste Versuch. Nutze einen eigenen Spitznamen ohne Leerzeichen.</p></aside></article></main>
@@ -32,8 +37,10 @@ function simulate(seed,taps,now){
  angle+=speed*(t-last);last=t
  const d=Math.acos(Math.cos(angle-target))
  if(d<=width){
- const pts=(d<=width*.3?200:100)+Math.min(combo,10)*10
- score+=pts;combo++;feedback=(d<=width*.3?'PERFEKT ':'')+'+'+pts
+ const gold=d<=width*.105
+ if(gold)deadline+=500
+ const pts=gold?400:(d<=width*.3?200:100)+Math.min(combo,10)*10
+ score+=pts;combo++;feedback=gold?'+400  +0,5 s':(d<=width*.3?'PERFEKT ':'')+'+'+pts
  seed=seed*16807%2147483647
  target=angle+1.6+seed/2147483647*3.1
  hits++
@@ -42,6 +49,39 @@ function simulate(seed,taps,now){
  }else{deadline=Math.max(t,deadline-500);combo=0;feedback='−0,5 s'}
  }
  return {deadline,speed,angle:angle+speed*(Math.min(now,deadline)-last),target,width,score,combo,feedback,last}
+}
+function newSnake(seed){
+ return {seed,body:[168,167,166],food:173,dir:0,steps:0,elapsed:0,score:0,over:false}
+}
+function delay(g){return g.steps===0?550:Math.max(85,185-g.score/50)}
+function advance(g,dir){
+ if(g.over||!Number.isInteger(dir)||dir<0||dir>3||(dir+2)%4===g.dir)throw Error('Invalid turn')
+ g.elapsed+=delay(g);g.steps++;g.dir=dir
+ const head=g.body[0],next=head+[1,18,-1,-18][dir],eat=next===g.food
+ if(next<0||next>=324||(!dir&&head%18===17)||(dir===2&&head%18===0)||g.body.slice(0,g.body.length-(eat?0:1)).includes(next)){
+ g.over=true;return
+ }
+ g.body.unshift(next)
+ if(!eat){g.body.pop();return}
+ g.score+=100
+ if(g.body.length===324){g.over=true;g.food=-1;return}
+ const used=new Set(g.body),free=[]
+ for(let i=0;i<324;i++)if(!used.has(i))free.push(i)
+ g.seed=g.seed*16807%2147483647
+ g.food=free[g.seed%free.length]
+}
+function replay(seed,turns){
+ const g=newSnake(seed)
+ let i=0
+ while(!g.over){
+ const move=turns[i]
+ if(move!==undefined&&(!Number.isSafeInteger(move)||move<4*g.steps))return {invalid:true}
+ const turn=move!==undefined&&move<4*g.steps+4
+ const dir=turn?turns[i++]%4:g.dir
+ if((dir+2)%4===g.dir)return {invalid:true}
+ advance(g,dir)
+ }
+ return {score:g.score,deadline:g.elapsed,invalid:i!==turns.length}
 }
 /*engine*/
 const $=s=>document.querySelector(s),c=$('canvas'),ctx=c.getContext('2d'),nick=$('input'),go=$('#go'),info=$('#info'),hint=$('#hint')
@@ -59,10 +99,51 @@ async function api(url,data){
  if(!r.ok)throw Error()
  return r.json()
 }
+const snake=new URLSearchParams(location.search).get('game')==='snake'
+const game=snake?'snake':'orbit',storage=game+'Rows'
+$('nav a[href="?game='+game+'"]').className='active'
+let grid,queue=[],origin
+function paint(){
+ ctx.fillStyle='#0a0c20';ctx.fillRect(0,0,800,800)
+ const u=800/18
+ function tile(n,color,inset,radius){
+ const x=n%18*u,y=Math.floor(n/18)*u
+ ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x+inset,y+inset,u-2*inset,u-2*inset,radius);ctx.fill()
+ }
+ for(let n=0;n<324;n++)tile(n,'#191933',1,5)
+ if(grid.food>=0){ctx.shadowColor='#ff528c';ctx.shadowBlur=22;tile(grid.food,'#ff528c',5,20);ctx.shadowBlur=0}
+ grid.body.forEach((n,i)=>tile(n,i?'hsl('+ (160+Math.min(i*3,80))+' 85% 58%)':'#ebfff6',2,10))
+ const h=grid.body[0],dx=[1,0,-1,0][grid.dir],dy=[0,1,0,-1][grid.dir]
+ ctx.fillStyle='#101123'
+ for(const k of [-1,1])ctx.fillRect((h%18+.5)*u+dx*8+dy*k*8-3,(Math.floor(h/18)+.5)*u+dy*8+dx*k*8-3,7,7)
+ $('#timer').textContent=grid.score
+ $('#combo').textContent='LÄNGE '+grid.body.length
+}
+function steer(d){
+ if(!snake||!playing||queue.length>=2)return
+ const prev=queue.at(-1)??grid.dir
+ if(d%2!==prev%2)queue.push(d)
+}
+if(snake){
+ document.body.classList.add('snake');document.title='Snake'
+ $('h1').innerHTML='◆ <i>SNAKE</i>';$('.row small').innerHTML='PUNKTE <b id="timer">0</b>'
+ c.setAttribute('aria-label','Snake-Spielfeld')
+ info.textContent='Sammle die pinken Früchte. Weiche den Wänden und deinem Schwanz aus.'
+ hint.textContent='Wischen · Pfeiltasten · WASD'
+ grid=newSnake(1);paint()
+ document.querySelectorAll('#pad button').forEach((el,i)=>el.onpointerdown=()=>steer([2,3,1,0][i]))
+ c.onpointermove=e=>{
+ if(!origin||!playing)return
+ const x=e.clientX-origin[0],y=e.clientY-origin[1]
+ if(Math.max(Math.abs(x),Math.abs(y))<14)return
+ steer(Math.abs(x)>Math.abs(y)?(x>0?0:2):(y>0?1:3));origin=[e.clientX,e.clientY]
+ }
+ c.onpointerup=c.onpointercancel=()=>origin=null
+}
 const offline=location.protocol==='file:'
 async function board(){
  try{
- const {rows,live}=offline?{rows:JSON.parse(localStorage.orbitRows||'[]')}:await api('/scores')
+ const {rows,live}=offline?{rows:JSON.parse(localStorage[storage]||'[]')}:await api(snake?'/snake-scores':'/scores')
  $('#mode').textContent=live?'● NEON · TOP 100':'LOKALE TESTRUNDE'
  $('ol').replaceChildren()
  for(const [i,r] of rows.entries()){
@@ -84,6 +165,7 @@ function draw(s,t){
  arc(300,0,7,48,'#32325c');arc(249,0,7,2,'#51478c')
  arc(300,s.target-s.width,s.target+s.width,48,'#60ffdb',23)
  arc(300,s.target-s.width*.3,s.target+s.width*.3,50,'#ff57ae',18)
+ arc(300,s.target-s.width*.105,s.target+s.width*.105,58,'#ffdf32',8)
  for(let i=30;i>0;i--)arc(300,s.angle-i*.024,s.angle-i*.024+.026,32-i,'rgba(161,117,255,'+(1-i/31)+')')
  ctx.lineCap='round';arc(300,s.angle,s.angle+.001,43,'white',32);ctx.restore()
  ctx.textAlign='center'
@@ -93,7 +175,19 @@ function draw(s,t){
  $('#combo').textContent=s.combo+' IN FOLGE'
 }
 function frame(){
- if(!playing){if(!run)draw({...simulate(1,[],0),angle:performance.now()*.001},0)}
+ if(snake){
+ if(playing){
+ const t=performance.now()-start
+ while(!grid.over&&t>=grid.elapsed+delay(grid)){
+ const dir=queue.shift()??grid.dir
+ if(dir!==grid.dir)taps.push(grid.steps*4+dir)
+ const before=grid.score
+ advance(grid,dir);paint()
+ if(grid.score>before)beep(720)
+ }
+ if(grid.over)finish(grid.score)
+ }
+ }else if(!playing){if(!run)draw({...simulate(1,[],0),angle:performance.now()*.001},0)}
  else{
  const t=Math.floor(performance.now()-start)
  const s=simulate(run.seed,taps,t)
@@ -106,16 +200,20 @@ function frame(){
 frame()
 $('form').onsubmit=async e=>{
  e.preventDefault()
- if(playing)return tap()
+ if(playing)return snake?undefined:tap()
  if(busy)return
  nick.value=nick.value.trim()
  if(!/^[\p{L}\p{N}_-]{1,16}$/u.test(nick.value)){hint.textContent='1–16 Zeichen · Buchstaben, Zahlen, _ oder -';return}
  busy=true;go.disabled=nick.disabled=true;go.textContent='Lädt …'
  try{
- run=offline?{seed:Math.floor(Math.random()*1e9)+1}:await api('/start',{name:nick.value})
+ run=offline?{seed:Math.floor(Math.random()*1e9)+1}:await api('/start',{game,name:nick.value})
  try{localStorage.orbit=nick.value}catch{}
  taps=[];playing=true;start=performance.now();go.disabled=false;go.textContent='TIPPEN!'
- document.body.className='play';info.textContent='Grün +100 · Pink +200 · Daneben −0,5 s';hint.textContent='Jeder Treffer macht das Feld kleiner oder den Punkt schneller.'
+ document.body.classList.add('play')
+ if(snake){
+ grid=newSnake(run.seed);queue=[];paint();$('form').hidden=true;$('form').style.display='none';$('#pad').hidden=false
+ info.textContent='Frucht +100 · Mit jeder Frucht wirst du schneller.'
+ }else info.textContent='Grün +100 · Pink +200 · Gelb +400 und +0,5 s · Daneben −0,5 s';if(!snake)hint.textContent='Jeder Treffer macht das Feld kleiner oder den Punkt schneller.'
  }catch{go.disabled=nick.disabled=false;go.textContent='Start ▶';hint.textContent='Start fehlgeschlagen. Versuch es erneut.'}
  busy=false
 }
@@ -124,18 +222,26 @@ function tap(){
  if(!playing||t<0||t>=simulate(run.seed,taps,t).deadline||t-(taps.at(-1)??-120)<120)return
  taps.push(t);const s=simulate(run.seed,taps,t);beep(s.combo?480+Math.min(s.combo,12)*40:135)
 }
-c.onpointerdown=tap
+c.onpointerdown=e=>{
+ if(!snake)return tap()
+ origin=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)
+}
 go.onpointerdown=e=>{if(playing){e.preventDefault();tap()}}
 go.onclick=e=>{if(playing&&e.detail)e.preventDefault()}
-window.onkeydown=e=>{if(playing&&e.code==='Space'){e.preventDefault();if(!e.repeat)tap()}}
+window.onkeydown=e=>{if(snake){
+ const d=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','KeyD','KeyS','KeyA','KeyW'].indexOf(e.code)
+ if(playing&&d>=0){e.preventDefault();if(!e.repeat)steer(d%4)}
+ return
+ }
+ if(playing&&e.code==='Space'){e.preventDefault();if(!e.repeat)tap()}}
 async function finish(score){
- playing=false;busy=true;go.disabled=true;document.body.className=''
+ playing=false;busy=true;go.disabled=true;document.body.classList.remove('play');$('form').hidden=false;$('form').style.display='';$('#pad').hidden=true
  info.textContent=score+' Punkte · '+nick.value;hint.textContent='Speichere …'
  try{
  if(offline){
- let rows=JSON.parse(localStorage.orbitRows||'[]'),r=rows.find(x=>x.name.toLowerCase()===nick.value.toLowerCase())
+ let rows=JSON.parse(localStorage[storage]||'[]'),r=rows.find(x=>x.name.toLowerCase()===nick.value.toLowerCase())
  if(r)r.score=Math.max(score,r.score);else rows.push({name:nick.value,score})
- localStorage.orbitRows=JSON.stringify(rows.sort((a,b)=>b.score-a.score))
+ localStorage[storage]=JSON.stringify(rows.sort((a,b)=>b.score-a.score))
  }else await api('/finish',{id:run.id,taps})
  hint.textContent='Gespeichert · Schaffst du mehr?';board()
  }catch{hint.textContent='Ergebnis konnte nicht gespeichert werden.'}
