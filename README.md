@@ -24,3 +24,15 @@ index.html direkt im Browser öffnen für eine Einzelgerät-Demo. Alternativ mit
 ## Klassenbetrieb
 
 Die Top 100 sind öffentlich. Verwendet eindeutige Spitznamen ohne persönliche Daten. Groß- und Kleinschreibung zählen als derselbe Name. Es gibt keine Konten oder Namensreservierung. Der Server prüft Rundendauer und berechnet Treffer neu. Automatisierte Eingaben bleiben möglich. Zum Leeren der Tabelle nach dem Wettbewerb in Neon bewusst TRUNCATE orbit_scores ausführen.
+
+## Rift
+
+Unter /rift mit einem eigenen Spitznamen und Passwort registrieren. Die anderen Spiele bleiben ohne Anmeldung nutzbar. Pro Browserprofil ist ein Konto gleichzeitig aktiv. Für einen Test zwei verschiedene Browserprofile oder Geräte verwenden und in beiden „Duell suchen“ drücken.
+
+Wähle acht Karten. Tippe erst eine Karte und dann eine der drei Bahnen an. Energie regeneriert sich automatisch und nach 90 Sekunden schneller. Einheiten rücken automatisch vor. Jede Karte hat eine eigene Abklingzeit. Nach 150 Sekunden entscheiden verbliebene Türme und anschließend ihre Gesamtlebenspunkte. Bei Gleichstand gibt es keine Pokaländerung. Bei einem Verbindungsabbruch bleiben 15 Sekunden zur Rückkehr.
+
+Bei gleicher Wertung beträgt der Einsatz 30 Pokale. Die Änderung beträgt gerundet 60 / (1 + 10^((Siegerwertung − Verliererwertung) / 400)), begrenzt auf 5 bis 55. Die Wertung sinkt maximal bis null. Die Suche bevorzugt ähnliche Wertungen und öffnet sich nach 12 Sekunden vollständig.
+
+Die bestehende DATABASE_URL wird verwendet. Die Tabelle rift_players entsteht beim Start. Konten, Decks und Pokale bleiben in Postgres. Passwörter werden mit scrypt und individuellen Salts verarbeitet. Kein Passwort-Reset. Laufende Partien, Warteschlange und Sitzungen liegen im Arbeitsspeicher einer einzelnen Node-Instanz. Ein Neustart beendet Partien ohne Wertung und erfordert erneutes Anmelden. Ohne Datenbank sind auch die Konten temporär.
+
+Tests mit node test.js und node rift-test.js ausführen. Der zweite Test startet einen isolierten Server auf Port 3189 ohne Datenbank.

@@ -6,10 +6,12 @@ if(!db && process.env.RENDER) throw Error('DATABASE_URL fehlt')
 const runs=new Map(),local={orbit:new Map(),snake:new Map()}
 setInterval(()=>{for(const [id,r] of runs)if(Date.now()-r.time>86400000)runs.delete(id)},30000)
 async function init(){
+ const arena=await require('./arena')(db)
  if(db)for(const table of ['orbit_scores','snake_scores'])await db.query('CREATE TABLE IF NOT EXISTS '+table+' (nickname text PRIMARY KEY, name text NOT NULL, score integer NOT NULL)')
  http.createServer(async(req,res)=>{
  const send=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
  try{
+ if(req.url.startsWith("/rift"))return await arena(req,res,send)
  if(req.url.split('?')[0]==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(html)}
  if(req.url==='/health')return send({ok:true})
  const board=req.url==='/snake-scores'?'snake':'orbit'

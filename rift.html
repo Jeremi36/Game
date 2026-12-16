@@ -1,0 +1,193 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RIFT · Sternenliga</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f4f4ff;background:radial-gradient(ellipse at 60% 10%,#302052,transparent 55%),#080b19;min-height:100svh;font:15px system-ui}
+main{width:min(920px,95%);margin:auto;padding:16px 0}header,.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+a,small,p{color:#babbd6;text-decoration:none}h1{font:italic 1000 32px Arial;letter-spacing:-2px;margin:0}b,h1,output{color:#72ffdf}h2{margin:8px 0}
+button,input{font:inherit;color:inherit;background:#1f233e;border:1px solid #474967;border-radius:12px;padding:12px;cursor:pointer;touch-action:manipulation}
+button:hover{border-color:white}button:active{transform:scale(.97)}button:disabled{opacity:.55}
+.primary{background:#75ffe1;color:#071727;font-weight:800}form,#wait{width:min(430px,100%);margin:7vh auto;background:#111429;border:1px solid #424364;border-radius:24px;padding:24px;text-align:center}
+input{display:block;width:100%;margin:12px auto;background:#080b19}#crest{font-size:76px;color:#84ffdf;text-shadow:0 0 32px #65e9ff}
+#cards,#hand{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px;margin:12px 0}
+.card{position:relative;padding:7px 2px;background:radial-gradient(ellipse at top,var(--t),#15182d 75%);display:flex;align-items:center;flex-direction:column;justify-content:center;gap:3px}
+.card.selected{border-color:#72ffdf;box-shadow:inset 0 0 0 1px #72ffdf}.card svg{width:64px;height:58px}.card strong{font-size:14px}.card small{font-size:11px}
+.card em{position:absolute;top:3px;left:4px;color:#fff;background:#633bc6;border-radius:10px;padding:1px 5px;font:bold 13px system-ui}
+#battle{width:min(100%,520px);margin:auto}#field{width:100%;height:min(53svh,620px);display:block;touch-action:none;border-radius:16px;margin:6px 0}
+#hand{grid-template-columns:repeat(4,1fr);margin:6px 0;gap:4px}#hand .card{padding:3px 0}#hand svg{width:36px;height:32px}#hand strong{font-size:12px}
+#hand .card:disabled{opacity:.48}#status{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#462347;border-radius:14px;padding:12px;z-index:3;max-width:90%}#status:empty{display:none}
+#bar{position:sticky;top:0;padding:10px 0;background:#101327f5;z-index:2}#battle button#leave{padding:6px;font-size:12px}
+body.play header{display:none}body.play main{padding:6px 0}#result{color:#ffdc76;font-size:21px;font-weight:bold}
+@media(max-width:550px){#cards{grid-template-columns:repeat(3,1fr)}.card small{font-size:10px}.card strong{font-size:12px}#bar button{padding:9px;font-size:13px}}
+</style>
+<main><header><a href="/">← Arcade</a><h1>✦ RIFT</h1><small>STERNENLIGA</small></header>
+<form hidden id="login"><div id="crest">✧</div><h2>Deine Flotte wartet</h2><p>Verteidige drei Türme im Echtzeitduell.</p>
+<input required id="user" autocomplete="username" pattern="[a-zA-Z0-9_\-]{3,16}" placeholder="Spielername" maxlength="16">
+<input required id="pass" type="password" autocomplete="current-password" minlength="10" maxlength="128" placeholder="Passwort · mindestens 10 Zeichen">
+<button class="primary" value="login">Anmelden</button> <button value="register">Registrieren</button>
+<p>Nur für Rift. Nutze einen Spitznamen und ein eigenes Passwort. Es gibt keinen Passwort-Reset.</p></form>
+<section hidden id="home"><div class="row"><h2 id="profile"></h2><button id="logout">Abmelden</button></div><div id="result"></div>
+<p>Wähle 8 Karten. Im Duell erst Karte, dann Bahn antippen. Jede Bahn hat einen Turm pro Team. Nach 2:30 Minuten zählen zuerst die übrigen Türme, dann ihre Lebenspunkte.</p>
+<div class="row" id="bar"><b id="count"></b><button id="save">Speichern</button><button class="primary" id="join">Duell suchen →</button></div>
+<p>Die Zahl oben links zeigt die Energiekosten. Die Werte darunter stehen für Leben, Schaden, Tempo und Reichweite pro Einheit.</p><div id="cards"></div></section>
+<section hidden id="wait"><div id="crest2">✦</div><h2>Suche Gegner …</h2><p>Ein zweiter Spieler muss ebenfalls „Duell suchen“ wählen. Lass diesen Tab offen.</p><button id="cancel">Abbrechen</button></section>
+<section hidden id="battle"><div class="row"><strong id="foe"></strong><b id="time"></b><button id="leave">Aufgeben</button></div>
+<canvas id="field" aria-label="Drei Bahnen, eigene Türme unten"></canvas>
+<div class="row"><b id="power"></b><small id="tip">Karte wählen → Bahn antippen</small></div><div id="hand"></div></section>
+<div role="status" id="status"></div></main>
+<script>
+const cards=/*cards*/, $=id=>document.getElementById(id)
+const labels={blast:'Schaden an allen Gegnern',heal:'Heilung für alle Verbündeten',freeze:'Sekunden Stillstand',push:'Felder Rückstoß',repair:'Turmheilung',strike:'Turmschaden'}
+let stream,mode,deck=[],selected=null,current,previous,received=0,timer,frameId,effects=[]
+function note(msg){clearTimeout(timer);$('status').textContent=msg;timer=setTimeout(()=>$('status').textContent='',2900)}
+function show(m){
+ mode=m;document.body.classList.toggle('play',m==='battle')
+ for(const id of ['login','home','wait','battle'])$(id).hidden=m!==id
+}
+async function post(action,data={}){
+ const r=await fetch('/rift/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ const out=await r.json()
+ if(!r.ok)throw Error(out.error||'Verbindung fehlgeschlagen')
+ return out
+}
+function call(a,data){return post(a,data).catch(e=>{note(e.message);return null})}
+$('login').onsubmit=async e=>{
+ e.preventDefault()
+ const ok=await call(e.submitter?.value||'login',{name:$('user').value,password:$('pass').value})
+ if(ok){$('pass').value='';connect()}
+}
+function connect(){
+ stream?.close();stream=new EventSource('/rift/events')
+ stream.onmessage=e=>update(JSON.parse(e.data))
+ stream.onerror=()=>{if(stream.readyState===2){show('login');note('Bitte erneut anmelden.')}else note('Verbinde erneut …')}
+}
+$('logout').onclick=async()=>{stream.close();await call('logout');show('login')}
+$('cancel').onclick=()=>call('cancel')
+$('leave').onclick=()=>{if(confirm('Aufgeben und die Niederlage werten?'))call('leave')}
+$('save').onclick=async()=>{if(await call('save',{deck}))note('Deck gespeichert')}
+$('join').onclick=()=>call('join',{deck})
+function icon(i){
+ const h=i*137%360,n=3+i%6
+ let path=''
+ for(let j=0;j<2*n;j++){
+ const r=j%2?10+i%9:28,a=j*Math.PI/n-Math.PI/2
+ path+=(j?'L':'M')+(32+r*Math.cos(a))+','+(32+r*Math.sin(a))
+ }
+ return '<svg viewBox="0 0 64 64"><path d="'+path+'Z" stroke="hsl('+h+' 90% 82%)" stroke-width="2" fill="hsl('+h+' 70% 43%)"/><path d="M32 10L45 37L32 52L19 37Z" fill="#12152b"/><path d="M32 16L39 35L32 42L25 35Z" fill="white"/></svg>'
+}
+function card(i,hand){
+ const [name,cost,h,p,v,r,n]=cards[i],el=document.createElement('button')
+ const desc=typeof h==='string'?p+' '+labels[h]:(n>1?n+'× ':'')+[h,p,v,r].join(' · ')
+ el.className='card';el.title=desc;el.style.setProperty('--t','hsl('+i*137%360+' 55% 30%)')
+ el.innerHTML='<em>'+cost+'</em>'+icon(i)+'<strong>'+name+'</strong>'+(hand?'':'<small>'+desc+'</small>')
+ el.onclick=()=>{
+ if(hand){selected=selected===i?null:i;refresh();return}
+ if(deck.includes(i))deck=deck.filter(j=>j!==i)
+ else if(deck.length<8)deck.push(i)
+ else return note('Wähle zuerst eine Karte ab.')
+ mark()
+ }
+ return el
+}
+cards.forEach((c,i)=>$('cards').append(card(i,false)))
+function mark(){
+ Array.from($('cards').children).forEach((el,i)=>{el.classList.toggle('selected',deck.includes(i));el.setAttribute('aria-pressed',deck.includes(i))})
+ $('count').textContent=deck.length+' / 8';$('save').disabled=$('join').disabled=deck.length!==8
+}
+function refresh(){
+ const {own,t}=current
+ $('power').textContent='◆ '+(own.energy/10).toFixed(1)+' / 10'
+ $('tip').textContent=selected===null?'Karte wählen → Bahn antippen':cards[selected][0]+' → Bahn wählen'
+ const left=Math.ceil((1500-t)/10)
+ $('time').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+ deck.forEach((id,j)=>{
+ const el=$('hand').children[j],cd=Math.ceil(((own.ready[id]||0)-t)/10)
+ el.disabled=cd>0||own.energy<cards[id][1]*10
+ el.classList.toggle('selected',id===selected)
+ el.lastChild.textContent=cd>0?cd+' s':cards[id][0]
+ })
+}
+function update(s){
+ const entering=mode!==s.mode
+ if(entering)show(s.mode)
+ if(s.mode==='home'){
+ deck=s.deck;mark();$('profile').textContent=s.name+' · '+s.rating+' 🏆';$('result').textContent=s.result||''
+ }else if(s.mode==='battle'){
+ if(entering){
+ selected=null;deck=s.deck;effects=[];current=null
+ $('foe').textContent=s.foe.name+' · '+s.foe.rating+' 🏆'
+ $('hand').replaceChildren(...deck.map(i=>card(i,true)))
+ resize();cancelAnimationFrame(frameId);frameId=requestAnimationFrame(draw)
+ }
+ previous=new Map((current?.units||[]).map(u=>[u[0],u[4]]));current=s;received=performance.now()
+ for(const f of s.fx)effects.push([received,...f])
+ refresh()
+ }
+}
+const canvas=$('field'),g=canvas.getContext('2d')
+canvas.onpointerdown=async e=>{
+ if(selected===null)return note('Wähle zuerst eine Karte.')
+ const box=canvas.getBoundingClientRect(),l=Math.floor((e.clientX-box.left)*3/box.width)
+ const id=selected;selected=null;refresh();await call('play',{id,l})
+}
+function resize(){
+ const d=Math.min(devicePixelRatio||1,2)
+ canvas.width=canvas.clientWidth*d;canvas.height=canvas.clientHeight*d
+}
+window.addEventListener('resize',resize)
+const colors=['#55ffdf','#ff628e']
+function poly(x,y,r,n,a,fill,stroke){
+ g.beginPath()
+ for(let j=0;j<n;j++){const t=a+j*2*Math.PI/n;g.lineTo(x+r*Math.cos(t),y+r*Math.sin(t))}
+ g.closePath();g.fillStyle=fill;g.fill()
+ if(stroke){g.strokeStyle=stroke;g.lineWidth=1.6;g.stroke()}
+}
+function draw(now){
+ if(mode!=='battle')return
+ frameId=requestAnimationFrame(draw)
+ const {own,foe,i,units}=current
+ g.setTransform(canvas.width/390,0,0,canvas.height/520,0,0)
+ const bg=g.createLinearGradient(0,0,0,520)
+ bg.addColorStop(0,'#401934');bg.addColorStop(.5,'#111127');bg.addColorStop(1,'#0b383e')
+ g.fillStyle=bg;g.fillRect(0,0,390,520)
+ for(let j=0;j<90;j++){g.fillStyle='#d3e5ff55';g.fillRect((j*91.7)%390,(j*j*9.3)%520,1.3,1.3)}
+ const Y=x=>i?60+4*x:460-4*x
+ for(let l=0;l<3;l++){
+ const x=65+130*l
+ g.fillStyle='#13193299';g.fillRect(x-48,60,96,400)
+ g.strokeStyle='#6968a852';g.lineWidth=1;g.strokeRect(x-48,60,96,400)
+ for(let y=100;y<=420;y+=40)poly(x,y,4,4,0,'#54578877')
+ poly(x,260,32,6,0,'#251d44','#64568b');poly(x,260,19,4,now/2000,'#403462','#a699e1')
+ ;[own,foe].forEach((side,k)=>{
+ const y=k?60:460,h=side.hp[l],c=h?colors[k]:'#5e536d'
+ poly(x,y+5,31,6,0,'#080d20',c);poly(x,y,29,6,0,'#222741',c)
+ if(h){
+ for(let j=-1;j<=1;j++){g.fillStyle=c;g.fillRect(x+j*12-4,y-10+Math.abs(j)*6,8,21-Math.abs(j)*6)}
+ poly(x,y-13,8,4,0,'white',c)
+ }
+ g.fillStyle='#080916';g.fillRect(x-38,y-37,76,6);g.fillStyle=c;g.fillRect(x-38,y-37,76*h/800,6)
+ g.textAlign='center';g.font='bold 13px system-ui';g.fillStyle='white';g.fillText(h||'×',x,y+25)
+ })
+ }
+ const f=Math.max(0,Math.min(1,(now-received)/100))
+ for(const [n,s,id,l,pos,h,ice,j] of units){
+ const old=previous.get(n)??pos,y=Y((old+(pos-old)*f)/10),x=65+130*l+((j-(cards[id][6]-1)/2)*20)+(s===i?-6:6)
+ const c=ice?'#90bcff':colors[+(s!==i)],r=7+Math.min(8,cards[id][2]/64)
+ poly(x,y,r+2,3+id%6,s===i?-Math.PI/2:Math.PI/2,'#12152a',c)
+ poly(x,y,r*.63,4,now/650,'hsl('+id*137%360+' 91% 69%)','white')
+ g.fillStyle=c;g.fillRect(x-10,y-r-6,20*h/cards[id][2],2)
+ }
+ effects=effects.filter(e=>now-e[0]<330)
+ for(const [time,l,id,s,to,from] of effects){
+ const a=Math.max(0,(now-time)/330),x=65+l*130
+ g.globalAlpha=1-a;g.strokeStyle=colors[+(s!==i)];g.lineWidth=3
+ if(id<0){
+ g.beginPath();g.moveTo(x,Y(from??s*100));g.lineTo(x,Y(to));g.stroke()
+ }else{
+ g.fillStyle='hsla('+id*137%360+' 90% 65% / .45)';g.fillRect(x-48,40,96,440)
+ poly(x,260,16+a*47,6,a,'transparent','white')
+ }
+ g.globalAlpha=1
+ }
+}
+post('me').then(connect).catch(()=>show('login'))
+</script></html>
