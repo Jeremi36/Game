@@ -1,5 +1,5 @@
 const crypto=require('node:crypto'),scrypt=require('node:util').promisify(crypto.scrypt)
-const {create,play,tick,delta}=require('./duel')
+const {create,play,tick,delta,pilot}=require('./duel')
 const html=require('node:fs').readFileSync('rift.html','utf8').replace('/*cards*/',JSON.stringify(require('./cards.json')))
 const token=()=>crypto.randomBytes(32).toString('hex')
 const hash=async(p,s)=> (await scrypt(p,s,64,{N:32768,r:8,p:3,maxmem:67108864})).toString('hex')
@@ -12,16 +12,23 @@ module.exports=async db=>{
  if(r&&!r.destroyed&&r.writableLength<32768)r.write('data: '+JSON.stringify(data)+'\n\n')
  }
  function state(p){
+ if(p.bot)return
  const m=p.match
  if(!m)return emit(p,{mode:queue.has(p)?'queue':'home',name:p.name,rating:p.rating,deck:p.deck,result:p.result})
  const i=m.players.indexOf(p),own=m.sides[i],foe=m.sides[1-i]
- emit(p,{mode:'battle',i,t:m.t,own,foe:{name:foe.name,rating:foe.rating,hp:foe.hp},deck:p.deck,
+ emit(p,{mode:'battle',practice:!!m.players[1].bot,i,t:m.t,own,foe:{name:foe.name,rating:foe.rating,hp:foe.hp},deck:m.trainingDeck||p.deck,
  units:m.units.map(u=>[u.n,u.s,u.id,u.l,Math.round(u.x*10),u.h,u.f>m.t,u.j]),fx:m.fx})
  }
  async function finish(m,w){
  if(m.done)return
  m.done=true;matches.delete(m)
  const ps=m.players,changes=[0,0]
+ if(ps[1].bot){
+ const p=ps[0]
+ p.match=null
+ p.result='Training · '+(w===2?'Unentschieden':w===0?'Sieg':'Niederlage')+' · Pokale unverändert'
+ state(p);return
+ }
  if(w!==2){
  const n=delta(ps[w].rating,ps[1-w].rating)
  changes[w]=n;changes[1-w]=-Math.min(n,ps[1-w].rating)
@@ -48,8 +55,9 @@ module.exports=async db=>{
  p.match=q.match=create([p,q]);matches.add(p.match)
  }
  for(const m of matches){
- const left=m.players.map(p=>!p.stream&&now-p.off>15000)
+ const left=m.players.map(p=>!p.bot&&!p.stream&&now-p.off>15000)
  if(left.some(Boolean)){finish(m,left.every(Boolean)?2:left[0]?1:0);continue}
+ if(m.players[1].bot)pilot(m)
  const win=tick(m)
  m.players.forEach(state);m.fx=[]
  if(win!==undefined)finish(m,win)
@@ -79,7 +87,7 @@ module.exports=async db=>{
  let raw=''
  req.setEncoding('utf8')
  for await(const part of req){raw+=part;if(raw.length>1024)return send({},413)}
- const {name,password,deck,id,l}=JSON.parse(raw)
+ const {name,password,deck,id,l,hard}=JSON.parse(raw)
  const fail=(error,status=400)=>send({error},status)
  if(path==='/rift/login'||path==='/rift/register'){
  if(typeof name!=='string'||!/^[a-zA-Z0-9_-]{3,16}$/.test(name)||typeof password!=='string'||password.length<10||password.length>128)return fail('Name 3–16 Zeichen, Passwort 10–128 Zeichen.')
@@ -119,7 +127,18 @@ module.exports=async db=>{
  res.setHeader('Set-Cookie','rift=; Path=/rift; Max-Age=0; HttpOnly; SameSite=Strict')
  return send({ok:true})
  }
- if(path==='/rift/cancel')queue.delete(p)
+ if(path==='/rift/practice'){
+ if(!p.stream)return fail('Bitte erneut verbinden.')
+ const waiting=queue.has(p)
+ const chosen=waiting?p.deck:deck
+ if(!Array.isArray(chosen)||chosen.length!==8||new Set(chosen).size!==8||chosen.some(i=>!Number.isInteger(i)||i<0||i>23))return fail('Wähle acht Karten.')
+ queue.delete(p)
+ const bot={bot:true,hard:hard===true,think:8,name:hard===true?'Vega':'Mira',rating:0,deck:hard===true?[0,5,6,11,15,18,22,23]:[0,1,2,3,4,8,10,19]}
+ p.result=null
+ p.match=create([p,bot])
+ p.match.trainingDeck=chosen
+ matches.add(p.match)
+ }else if(path==='/rift/cancel')queue.delete(p)
  else if(path==='/rift/join'||path==='/rift/save'){
  if(queue.has(p)||!p.stream||!Array.isArray(deck)||deck.length!==8||new Set(deck).size!==8||deck.some(i=>!Number.isInteger(i)||i<0||i>23))return fail('Wähle genau acht Karten und prüfe die Verbindung.')
  p.saving=true

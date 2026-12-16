@@ -4,7 +4,7 @@ function create(players){
 }
 function play(m,s,id,l){
  const a=m.sides[s],b=m.sides[1-s],c=cards[id]
- if(m.done||!Number.isInteger(id)||!Number.isInteger(l)||l<0||l>2||!m.players[s].deck.includes(id)||!c||a.energy<c[1]*10||a.ready[id]>m.t||!b.hp[l]&&id!==22)return false
+ if(m.done||!Number.isInteger(id)||!Number.isInteger(l)||l<0||l>2||!(s===0&&m.trainingDeck||m.players[s].deck).includes(id)||!c||a.energy<c[1]*10||a.ready[id]>m.t||!b.hp[l]&&id!==22)return false
  const [,cost,hp,power,,,count]=c
  if(hp==='repair'&&(!a.hp[l]||a.hp[l]===800))return false
  a.energy-=cost*10;a.ready[id]=m.t+25+cost*6
@@ -54,3 +54,33 @@ function tick(m){
 }
 function delta(w,l){return Math.max(5,Math.min(55,Math.round(60/(1+10**((w-l)/400)))))}
 module.exports={create,play,tick,delta}
+
+// Both pilots use normal costs, cooldowns and lane rules.
+function pilot(m){
+ const bot=m.players[1],a=m.sides[1],enemy=m.sides[0]
+ if(m.t<bot.think)return
+ bot.think=m.t+(bot.hard?12:23)
+ const options=[]
+ for(let l=0;l<3;l++){
+ const attackers=m.units.filter(u=>u.l===l&&!u.s)
+ const pressure=attackers.reduce((sum,u)=>sum+(u.x>55?3:1),0)
+ const support=m.units.filter(u=>u.l===l&&u.s).length
+ for(const id of bot.deck){
+ const [,cost]=cards[id]
+ if(a.ready[id]>m.t||cost*10>a.energy||!enemy.hp[l]&&id!==22)continue
+ let weight=(800-enemy.hp[l])/260+pressure-support*.6
+ if(id===22){
+ if(!a.hp[l]||a.hp[l]>655)continue
+ weight=a.hp[l]<240?12:2
+ }else if(id===6){
+ if(!attackers.length)continue
+ weight=attackers.length*2+pressure
+ }else if(id===23){if(enemy.hp[l]>105)continue;weight=30}
+ else if(support&&cards[id][5]>12)weight+=2
+ options.push({l,id,weight:weight+Math.random()*(bot.hard?2:8)})
+ }
+ }
+ const best=options.sort((a,b)=>b.weight-a.weight)[0]
+ if(best)play(m,1,best.id,best.l)
+}
+module.exports.pilot=pilot

@@ -18,6 +18,35 @@ input{display:block;width:100%;margin:12px auto;background:#080b19}#crest{font-s
 #bar{position:sticky;top:0;padding:10px 0;background:#101327f5;z-index:2}#battle button#leave{padding:6px;font-size:12px}
 body.play header{display:none}body.play main{padding:6px 0}#result{color:#ffdc76;font-size:21px;font-weight:bold}
 @media(max-width:550px){#cards{grid-template-columns:repeat(3,1fr)}.card small{font-size:10px}.card strong{font-size:12px}#bar button{padding:9px;font-size:13px}}
+body{background:radial-gradient(ellipse at 75% 0,#27265a,transparent 58%),linear-gradient(130deg,#0d182a,#070916);background-attachment:fixed}
+header{padding:10px 0 18px;border-bottom:1px solid #ffffff20}header small,summary{letter-spacing:2px;font:700 11px monospace}
+h1{letter-spacing:3px}button{transition:transform .12s,border-color .15s,background-color .15s}
+.primary{background:linear-gradient(115deg,#9effe1,#4fdbe9);box-shadow:0 4px 18px #42ffd31a}
+#home>div:first-child{padding:10px 0}#profile{font-size:19px}
+#bar{border-radius:16px;padding:10px;border:1px solid #373c60;backdrop-filter:blur(14px)}
+#count{flex:1;font-size:13px}#slots{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;width:100%}
+#slots button{border:1px dashed #495574;padding:0;min-width:0;height:46px;color:#8591b4;background:#0b0f23}
+#slots button:not(:disabled){border:1px solid #486381;background:linear-gradient(150deg,#273854,#15192b)}
+#slots svg{width:100%;height:100%}
+#cards .card{padding:14px 3px 11px;overflow:hidden;border-radius:16px}
+#cards .card svg{width:82px;height:76px;filter:drop-shadow(0 5px 5px #080918aa)}
+#cards .selected:after{content:'✓';position:absolute;right:6px;top:5px;font-weight:bold;color:#72ffdf}
+.card em{border:1px solid #ceacff;top:5px;left:5px;z-index:1}
+#training{padding:16px 0;border-bottom:1px solid #ffffff21;margin-bottom:12px}
+#training strong{display:block;margin-bottom:4px}#training div{flex:1;min-width:145px}
+details{padding:12px 0;color:#b9c9e6;line-height:1.55}summary{cursor:pointer}
+#energy{height:8px;border-radius:4px;background:#282c4c;overflow:hidden;position:relative;margin:6px 0}
+#energy:after{position:absolute;content:'';inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#090f23 calc(10% - 2px) 10%)}
+#energy div{height:100%;background:linear-gradient(90deg,#9a86ff,#75ffeb);transition:width .12s}
+#time{font:800 18px monospace;letter-spacing:1px}#foe{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52%}
+#field{height:min(64svh,calc(100svh - 239px),660px);box-shadow:0 0 0 1px #55547b}
+#hand .selected{transform:translateY(-3px);background:#20515d}
+#hand .card{min-height:56px}#hand .card svg{width:40px;height:35px}
+#hand .card:disabled{opacity:.55}#tip{font-size:12px}
+#crest2{font-size:56px;color:#6bffe1;animation:pulse 1.6s ease infinite alternate}
+@keyframes pulse{to{transform:scale(1.15);text-shadow:0 0 30px #57ccea}}
+@media(max-width:550px){#slots button{height:36px}#bar{gap:5px}#training button{padding:9px}#cards .card svg{width:66px;height:64px}#cards .card small{padding:0 3px}#count{font-size:11px}}
+@media(max-height:500px) and (orientation:landscape){#battle:not([hidden]){display:grid;grid-template-columns:1.45fr 1fr;gap:6px;width:100%}#field{grid-row:1/5;grid-column:1;height:94svh;margin:0}#hand{grid-template-columns:repeat(2,1fr)}#hand .card{min-height:39px;flex-direction:row}#hand .card svg{width:24px;margin-left:10px}}
 </style>
 <main><header><a href="/">← Arcade</a><h1>✦ RIFT</h1><small>STERNENLIGA</small></header>
 <form hidden id="login"><div id="crest">✧</div><h2>Deine Flotte wartet</h2><p>Verteidige drei Türme im Echtzeitduell.</p>
@@ -26,13 +55,14 @@ body.play header{display:none}body.play main{padding:6px 0}#result{color:#ffdc76
 <button class="primary" value="login">Anmelden</button> <button value="register">Registrieren</button>
 <p>Nur für Rift. Nutze einen Spitznamen und ein eigenes Passwort. Es gibt keinen Passwort-Reset.</p></form>
 <section hidden id="home"><div class="row"><h2 id="profile"></h2><button id="logout">Abmelden</button></div><div id="result"></div>
-<p>Wähle 8 Karten. Im Duell erst Karte, dann Bahn antippen. Jede Bahn hat einen Turm pro Team. Nach 2:30 Minuten zählen zuerst die übrigen Türme, dann ihre Lebenspunkte.</p>
-<div class="row" id="bar"><b id="count"></b><button id="save">Speichern</button><button class="primary" id="join">Duell suchen →</button></div>
-<p>Die Zahl oben links zeigt die Energiekosten. Die Werte darunter stehen für Leben, Schaden, Tempo und Reichweite pro Einheit.</p><div id="cards"></div></section>
-<section hidden id="wait"><div id="crest2">✦</div><h2>Suche Gegner …</h2><p>Ein zweiter Spieler muss ebenfalls „Duell suchen“ wählen. Lass diesen Tab offen.</p><button id="cancel">Abbrechen</button></section>
+<div class="row" id="bar"><b id="count"></b><button id="save">Speichern</button><button class="primary" id="join">Duell suchen →</button><div id="slots"></div></div>
+<div class="row" id="training"><div><strong>Bot-Training</strong><small>Jederzeit spielbar · ohne Pokale</small></div><button id="easy">Mira · Leicht</button><button id="hard">Vega · Schwer</button></div>
+<details><summary>SPIELREGELN & KARTENWERTE</summary>Tippe eine Karte im Deck an, um sie zu entfernen. Wähle unten eine neue aus. Im Duell wählst du erst die Karte, dann eine der drei Bahnen. Deine Türme stehen unten. Nach 2:30 Minuten zählen zuerst die übrigen Türme, dann ihre Lebenspunkte. Nach 90 Sekunden erhältst du schneller Energie.<br>◆ Energie · ♥ Leben · ✦ Schaden · » Tempo · ◎ Reichweite. Werte gelten pro Einheit.</details>
+<div id="cards"></div></section>
+<section hidden id="wait"><div id="crest2">✦</div><h2>Suche Gegner …</h2><p>Ein zweiter Spieler muss ebenfalls „Duell suchen“ wählen. Lass diesen Tab offen.</p><p id="duration"></p><button class="primary" id="fallback">Gegen Mira trainieren</button><p>Beendet die Suche · keine Pokaländerung</p><button id="cancel">Abbrechen</button></section>
 <section hidden id="battle"><div class="row"><strong id="foe"></strong><b id="time"></b><button id="leave">Aufgeben</button></div>
 <canvas id="field" aria-label="Drei Bahnen, eigene Türme unten"></canvas>
-<div class="row"><b id="power"></b><small id="tip">Karte wählen → Bahn antippen</small></div><div id="hand"></div></section>
+<div class="row"><b id="power"></b><small id="tip">Karte wählen → Bahn antippen</small></div><div id="energy"><div id="fill"></div></div><div id="hand"></div></section>
 <div role="status" id="status"></div></main>
 <script>
 const cards=/*cards*/, $=id=>document.getElementById(id)
@@ -62,22 +92,48 @@ function connect(){
 }
 $('logout').onclick=async()=>{stream.close();await call('logout');show('login')}
 $('cancel').onclick=()=>call('cancel')
-$('leave').onclick=()=>{if(confirm('Aufgeben und die Niederlage werten?'))call('leave')}
+$('leave').onclick=()=>{if(confirm(current.practice?'Training beenden?':'Aufgeben und die Niederlage werten?'))call('leave')}
 $('save').onclick=async()=>{if(await call('save',{deck}))note('Deck gespeichert')}
 $('join').onclick=()=>call('join',{deck})
+let queuedAt=0
+setInterval(()=>{if(mode==='queue')$('duration').textContent='Wartezeit · '+Math.floor((Date.now()-queuedAt)/1000)+' s'},1000)
+for(const key of ['easy','hard','fallback'])$(key).onclick=()=>call('practice',{deck,hard:key==='hard'})
+// Silhouettes shared by fleet cards and the miniature ships in the arena.
+const art=[
+'M32 3L47 38 36 33 32 59 28 33 17 38Z',
+'M32 4L43 26 58 16 53 45 38 40 32 58 26 40 11 45 6 16 21 26Z',
+'M32 4L56 16 59 38 45 55 19 55 5 38 8 16Z',
+'M17 8L29 46 17 39 5 46ZM47 8L59 46 47 39 35 46Z',
+'M32 2L58 43 39 34 32 60 25 34 6 43Z',
+'M32 3L40 28 57 9 48 46 32 57 16 46 7 9 24 28Z',
+'M32 1L39 21 58 9 47 27 63 36 42 39 46 59 32 45 18 59 22 39 1 36 17 27 6 9 25 21Z',
+'M24 5H40V24H59V40H40V59H24V40H5V24H24Z',
+'M32 3L41 35 32 29 23 35ZM12 24L23 57 12 50 2 57ZM52 24L62 57 52 50 41 57Z',
+'M24 4H40L45 20 57 11 61 48 45 44 38 58H26L19 44 3 48 7 11 19 20Z',
+'M32 5L37 22 61 10 54 32 40 33 55 50 37 42 32 59 27 42 9 50 24 33 10 32 3 10 27 22Z',
+'M32 2L47 18 44 49 32 60 20 49 17 18Z',
+'M32 4L44 24 59 19 47 45 32 57 17 45 5 19 20 24Z',
+'M32 4A28 28 0 1 1 31.9 4M32 17A15 15 0 1 0 32.1 17Z',
+'M32 3L53 14V47L32 61 11 47V14Z',
+'M32 2L42 26 62 42 39 38 46 59 32 49 18 59 25 38 2 42 22 26Z',
+'M32 3L57 23 32 15 7 23ZM32 24L57 44 32 36 7 44ZM32 44L51 59 32 54 13 59Z',
+'M32 3L39 29 47 7 56 48 40 39 32 60 24 39 8 48 17 7 25 29Z',
+'M32 3L42 19 32 29 22 19ZM16 19L26 35 16 45 6 35ZM48 19L58 35 48 45 38 35ZM32 35L42 51 32 61 22 51Z',
+'M32 4L59 50 32 42 5 50Z',
+'M29 3H35V26L54 14 58 20 38 32 58 44 54 50 35 38V61H29V38L10 50 6 44 26 32 6 20 10 14 29 26Z',
+'M4 47Q19 2 53 17Q31 17 33 34Q45 50 60 32Q52 64 4 47Z',
+'M32 3L57 13Q57 48 32 61Q7 48 7 13Z',
+'M41 2L10 37H28L20 62 56 22H37Z']
+const hues=[42,193,215,164,18,265,14,153,316,211,167,240,95,45,208,190,258,335,278,179,198,219,140,51]
+const shapes=art.map(path=>new Path2D(path))
 function icon(i){
- const h=i*137%360,n=3+i%6
- let path=''
- for(let j=0;j<2*n;j++){
- const r=j%2?10+i%9:28,a=j*Math.PI/n-Math.PI/2
- path+=(j?'L':'M')+(32+r*Math.cos(a))+','+(32+r*Math.sin(a))
- }
- return '<svg viewBox="0 0 64 64"><path d="'+path+'Z" stroke="hsl('+h+' 90% 82%)" stroke-width="2" fill="hsl('+h+' 70% 43%)"/><path d="M32 10L45 37L32 52L19 37Z" fill="#12152b"/><path d="M32 16L39 35L32 42L25 35Z" fill="white"/></svg>'
+ const h=hues[i]
+ return '<svg aria-hidden="true" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#ffffff30" stroke-dasharray="3 4"/><path d="'+art[i]+'" fill="hsl('+h+' 85% 58%)" stroke="hsl('+h+' 90% 85%)" stroke-width="1.5" stroke-linejoin="round" fill-rule="evenodd"/><path d="M32 16L39 34 32 45 25 34Z" fill="#14142b"/><path d="M32 21L36 33 32 37 28 33Z" fill="white"/></svg>'
 }
 function card(i,hand){
  const [name,cost,h,p,v,r,n]=cards[i],el=document.createElement('button')
- const desc=typeof h==='string'?p+' '+labels[h]:(n>1?n+'× ':'')+[h,p,v,r].join(' · ')
- el.className='card';el.title=desc;el.style.setProperty('--t','hsl('+i*137%360+' 55% 30%)')
+ const desc=typeof h==='string'?p+' '+labels[h]:(n>1?n+'× ':'')+'♥ '+h+' ✦ '+p+'<br>» '+v+' ◎ '+r
+ el.className='card';el.title=desc.replace('<br>',' · ');el.style.setProperty('--t','hsl('+hues[i]+' 55% 30%)')
  el.innerHTML='<em>'+cost+'</em>'+icon(i)+'<strong>'+name+'</strong>'+(hand?'':'<small>'+desc+'</small>')
  el.onclick=()=>{
  if(hand){selected=selected===i?null:i;refresh();return}
@@ -91,10 +147,20 @@ function card(i,hand){
 cards.forEach((c,i)=>$('cards').append(card(i,false)))
 function mark(){
  Array.from($('cards').children).forEach((el,i)=>{el.classList.toggle('selected',deck.includes(i));el.setAttribute('aria-pressed',deck.includes(i))})
- $('count').textContent=deck.length+' / 8';$('save').disabled=$('join').disabled=deck.length!==8
+ $('slots').replaceChildren(...Array.from({length:8},(_,j)=>{
+ const id=deck[j],el=document.createElement('button')
+ el.disabled=id===undefined
+ el.innerHTML=el.disabled?'+':icon(id)
+ el.title=el.disabled?'Freier Platz':cards[id][0]+' entfernen'
+ el.onclick=()=>{deck.splice(j,1);mark()}
+ return el
+ }))
+ $('easy').disabled=$('hard').disabled=deck.length!==8
+ $('count').textContent=deck.length+' / 8 · Ø '+(deck.reduce((v,i)=>v+cards[i][1],0)/(deck.length||1)).toFixed(1)+' ◆';$('save').disabled=$('join').disabled=deck.length!==8
 }
 function refresh(){
  const {own,t}=current
+ $('fill').style.width=own.energy+'%'
  $('power').textContent='◆ '+(own.energy/10).toFixed(1)+' / 10'
  $('tip').textContent=selected===null?'Karte wählen → Bahn antippen':cards[selected][0]+' → Bahn wählen'
  const left=Math.ceil((1500-t)/10)
@@ -103,18 +169,19 @@ function refresh(){
  const el=$('hand').children[j],cd=Math.ceil(((own.ready[id]||0)-t)/10)
  el.disabled=cd>0||own.energy<cards[id][1]*10
  el.classList.toggle('selected',id===selected)
- el.lastChild.textContent=cd>0?cd+' s':cards[id][0]
+ const title=cd>0?cd+' s':cards[id][0];if(el.lastChild.textContent!==title)el.lastChild.textContent=title
  })
 }
 function update(s){
  const entering=mode!==s.mode
  if(entering)show(s.mode)
+ if(s.mode==='queue'){queuedAt=Date.now();$('duration').textContent='Wartezeit · 0 s'}
  if(s.mode==='home'){
  deck=s.deck;mark();$('profile').textContent=s.name+' · '+s.rating+' 🏆';$('result').textContent=s.result||''
  }else if(s.mode==='battle'){
  if(entering){
  selected=null;deck=s.deck;effects=[];current=null
- $('foe').textContent=s.foe.name+' · '+s.foe.rating+' 🏆'
+ $('foe').textContent=s.practice?'Training · '+s.foe.name:s.foe.name+' · '+s.foe.rating+' 🏆'
  $('hand').replaceChildren(...deck.map(i=>card(i,true)))
  resize();cancelAnimationFrame(frameId);frameId=requestAnimationFrame(draw)
  }
@@ -127,11 +194,39 @@ const canvas=$('field'),g=canvas.getContext('2d')
 canvas.onpointerdown=async e=>{
  if(selected===null)return note('Wähle zuerst eine Karte.')
  const box=canvas.getBoundingClientRect(),l=Math.floor((e.clientX-box.left)*3/box.width)
+ if(!valid(l))return note(selected===22?'Wähle einen beschädigten eigenen Turm.':'Dieser Turm ist bereits gefallen.')
  const id=selected;selected=null;refresh();await call('play',{id,l})
+}
+function valid(l){
+ return selected===22?current.own.hp[l]>0&&current.own.hp[l]<800:current.foe.hp[l]>0
+}
+const backdrop=document.createElement('canvas')
+function terrain(){
+ const b=backdrop.getContext('2d')
+ backdrop.width=canvas.width;backdrop.height=canvas.height
+ b.setTransform(canvas.width/390,0,0,canvas.height/520,0,0)
+ const bg=b.createLinearGradient(0,0,0,520)
+ bg.addColorStop(0,'#63233e');bg.addColorStop(.36,'#161632');bg.addColorStop(.5,'#433c87');bg.addColorStop(.64,'#141932');bg.addColorStop(1,'#0e5b61')
+ b.fillStyle=bg;b.fillRect(0,0,390,520)
+ for(let j=0;j<320;j++){b.fillStyle=j%4?'#d3e5ff55':'#f8f6ff';b.fillRect((j*91.7)%390,(j*j*9.3)%520,1.3,1.3)}
+ for(let j=0;j<8;j++){
+ b.beginPath();b.moveTo(0,245+j*4);b.bezierCurveTo(120,214+j*7,250,310-j*4,390,250+j*4);b.strokeStyle='#aaa3ff66';b.stroke()
+ }
+ for(let x=65;x<390;x+=130){
+ b.fillStyle='#080e20aa';b.fillRect(x-53,55,106,410)
+ for(let j=0;j<10;j++){
+ const y=60+j*40
+ b.fillStyle=j%2?'#202641':'#242947'
+ b.beginPath();b.moveTo(x-48,y);b.lineTo(x+48,y);b.lineTo(x+48,y+31);b.lineTo(x+39,y+38);b.lineTo(x-39,y+38);b.lineTo(x-48,y+31);b.fill()
+ b.fillStyle=j<5?'#ff648f80':'#52ffe68a'
+ for(const side of [-1,1])b.fillRect(x+side*47-1,y+4,2,23)
+ b.fillStyle='#ffffff15';b.fillRect(x-1,y+10,2,12)
+ }
+ }
 }
 function resize(){
  const d=Math.min(devicePixelRatio||1,2)
- canvas.width=canvas.clientWidth*d;canvas.height=canvas.clientHeight*d
+ canvas.width=canvas.clientWidth*d;canvas.height=canvas.clientHeight*d;terrain()
 }
 window.addEventListener('resize',resize)
 const colors=['#55ffdf','#ff628e']
@@ -146,23 +241,31 @@ function draw(now){
  frameId=requestAnimationFrame(draw)
  const {own,foe,i,units}=current
  g.setTransform(canvas.width/390,0,0,canvas.height/520,0,0)
- const bg=g.createLinearGradient(0,0,0,520)
- bg.addColorStop(0,'#401934');bg.addColorStop(.5,'#111127');bg.addColorStop(1,'#0b383e')
- g.fillStyle=bg;g.fillRect(0,0,390,520)
- for(let j=0;j<90;j++){g.fillStyle='#d3e5ff55';g.fillRect((j*91.7)%390,(j*j*9.3)%520,1.3,1.3)}
+ g.drawImage(backdrop,0,0,390,520)
  const Y=x=>i?60+4*x:460-4*x
  for(let l=0;l<3;l++){
  const x=65+130*l
- g.fillStyle='#13193299';g.fillRect(x-48,60,96,400)
- g.strokeStyle='#6968a852';g.lineWidth=1;g.strokeRect(x-48,60,96,400)
- for(let y=100;y<=420;y+=40)poly(x,y,4,4,0,'#54578877')
- poly(x,260,32,6,0,'#251d44','#64568b');poly(x,260,19,4,now/2000,'#403462','#a699e1')
+ const hot=selected!==null&&valid(l)
+ if(selected!==null){
+ g.fillStyle=hot?'#58ffde19':'#05091faa';g.fillRect(x-60,4,120,512)
+ if(hot){g.strokeStyle='#83ffe4';g.lineWidth=1.5;g.strokeRect(x-56,10,112,500)}
+ }
+ poly(x,260,32,6,0,'#10142c',hot?'#7effd9':'#726ca6')
+ poly(x,260,23,6,now/3200,'#241f45',hot?'#7effd9':'#6d67a6')
+ g.textAlign='center';g.fillStyle=hot?'#78ffe5':'#b2a7ea';g.font='bold 14px monospace';g.fillText(hot?'+':['I','II','III'][l],x,265)
  ;[own,foe].forEach((side,k)=>{
  const y=k?60:460,h=side.hp[l],c=h?colors[k]:'#5e536d'
  poly(x,y+5,31,6,0,'#080d20',c);poly(x,y,29,6,0,'#222741',c)
  if(h){
- for(let j=-1;j<=1;j++){g.fillStyle=c;g.fillRect(x+j*12-4,y-10+Math.abs(j)*6,8,21-Math.abs(j)*6)}
- poly(x,y-13,8,4,0,'white',c)
+ for(const side of [-1,1]){
+ const xx=x+side*17
+ g.fillStyle='#10152d';g.fillRect(xx-6,y-15,12,25)
+ g.fillStyle=c;g.fillRect(xx-3,y-17,6,21)
+ poly(xx,y-16,5,4,0,'#ecffff',c)
+ }
+ poly(x,y-4,17,6,0,'#111831',c)
+ poly(x,y-6,13+Math.sin(now/380),4,0,c)
+ poly(x,y-8,7,4,0,'white')
  }
  g.fillStyle='#080916';g.fillRect(x-38,y-37,76,6);g.fillStyle=c;g.fillRect(x-38,y-37,76*h/800,6)
  g.textAlign='center';g.font='bold 13px system-ui';g.fillStyle='white';g.fillText(h||'×',x,y+25)
@@ -172,8 +275,13 @@ function draw(now){
  for(const [n,s,id,l,pos,h,ice,j] of units){
  const old=previous.get(n)??pos,y=Y((old+(pos-old)*f)/10),x=65+130*l+((j-(cards[id][6]-1)/2)*20)+(s===i?-6:6)
  const c=ice?'#90bcff':colors[+(s!==i)],r=7+Math.min(8,cards[id][2]/64)
- poly(x,y,r+2,3+id%6,s===i?-Math.PI/2:Math.PI/2,'#12152a',c)
- poly(x,y,r*.63,4,now/650,'hsl('+id*137%360+' 91% 69%)','white')
+ g.save();g.translate(x,y);if(s!==i)g.rotate(Math.PI)
+ g.scale(r/23,r/23);g.translate(-32,-32)
+ g.lineJoin='round';g.lineWidth=8;g.strokeStyle='#090d21';g.stroke(shapes[id])
+ g.lineWidth=3;g.strokeStyle=c;g.stroke(shapes[id])
+ g.fillStyle=ice?'#c2eaff':'hsl('+hues[id]+' 76% 57%)';g.fill(shapes[id],'evenodd')
+ poly(32,32,7,4,0,'white','#101326');g.restore()
+ g.fillStyle='#090c1c';g.fillRect(x-11,y-r-7,22,4)
  g.fillStyle=c;g.fillRect(x-10,y-r-6,20*h/cards[id][2],2)
  }
  effects=effects.filter(e=>now-e[0]<330)
@@ -181,9 +289,15 @@ function draw(now){
  const a=Math.max(0,(now-time)/330),x=65+l*130
  g.globalAlpha=1-a;g.strokeStyle=colors[+(s!==i)];g.lineWidth=3
  if(id<0){
- g.beginPath();g.moveTo(x,Y(from??s*100));g.lineTo(x,Y(to));g.stroke()
+ const start=Y(from??s*100),end=Y(to),progress=Math.min(1,a*2.5),y=start+(end-start)*progress
+ g.beginPath();g.moveTo(x,y-(end-start)*Math.min(progress,.28));g.lineTo(x,y);g.stroke()
+ poly(x,y,4,4,0,'white')
+ if(progress===1)for(let k=0;k<6;k++){
+ const rad=(a-.4)*35
+ poly(x+Math.cos(k*1.047)*rad,y+Math.sin(k*1.047)*rad,2,4,0,'white')
+ }
  }else{
- g.fillStyle='hsla('+id*137%360+' 90% 65% / .45)';g.fillRect(x-48,40,96,440)
+ g.fillStyle='hsla('+hues[id]+' 90% 65% / .45)';g.fillRect(x-48,40,96,440)
  poly(x,260,16+a*47,6,a,'transparent','white')
  }
  g.globalAlpha=1

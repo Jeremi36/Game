@@ -54,6 +54,11 @@ async function test(){
  assert.equal(a.state.foe.hp[1],695);assert.equal(b.state.own.hp[1],695)
  await b.post('leave');await wait(150)
  assert.equal(a.state.rating,30);assert.equal(b.state.rating,0)
+ await a.post('join',{deck});await a.post('practice',{deck});await wait(1250)
+ assert(a.state.practice);assert.equal(a.state.foe.name,'Mira');assert(a.state.units.some(u=>u[1]===1))
+ await a.post('leave');await wait(140);assert.equal(a.state.rating,30)
+ await a.post('practice',{deck,hard:true});await wait(1250);assert.equal(a.state.foe.name,'Vega');assert(a.state.units.some(u=>u[1]===1))
+ await a.post('leave');await wait(140);assert.equal(a.state.rating,30)
  await Promise.all([a.post('logout'),b.post('logout')]);await Promise.all(streams)
  console.log('Rift integration OK')
 }

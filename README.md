@@ -36,3 +36,7 @@ Bei gleicher Wertung beträgt der Einsatz 30 Pokale. Die Änderung beträgt geru
 Die bestehende DATABASE_URL wird verwendet. Die Tabelle rift_players entsteht beim Start. Konten, Decks und Pokale bleiben in Postgres. Passwörter werden mit scrypt und individuellen Salts verarbeitet. Kein Passwort-Reset. Laufende Partien, Warteschlange und Sitzungen liegen im Arbeitsspeicher einer einzelnen Node-Instanz. Ein Neustart beendet Partien ohne Wertung und erfordert erneutes Anmelden. Ohne Datenbank sind auch die Konten temporär.
 
 Tests mit node test.js und node rift-test.js ausführen. Der zweite Test startet einen isolierten Server auf Port 3189 ohne Datenbank.
+
+### Bot-Training
+
+Im Deckmenü startet Mira (leicht) oder Vega (schwer) ein Trainingsduell mit der aktuellen Auswahl. In der Warteschlange wechselt „Gegen Mira trainieren“ direkt von der Spielersuche zum Training. Beide Bots unterliegen denselben Energie- und Kartenregeln wie menschliche Spieler. Training verändert keine Pokale. Vor dem Training „Speichern“ drücken, wenn die Auswahl dauerhaft bleiben soll.
