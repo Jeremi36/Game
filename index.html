@@ -1,0 +1,140 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Rush</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f5f7ff;background:radial-gradient(ellipse at 30% 36%,#211846,transparent 58%),#080916;font:16px system-ui;min-height:100vh}
+main{width:min(920px,94%);margin:auto;padding:4vh 0}header,.row,li{display:flex;align-items:center;justify-content:space-between}
+h1{font:italic 1000 clamp(26px,5vw,46px) Arial;letter-spacing:-2px;margin:0}i,b{color:#69ffe0}small,label{font:bold 12px monospace;letter-spacing:1px;color:#acaacc}
+article{display:grid;grid-template-columns:1.55fr 1fr;gap:22px;margin-top:22px}
+section,aside{background:#101123d9;border:1px solid #32304d;border-radius:26px;padding:24px}section{text-align:center;background:radial-gradient(circle at center,#241950,#101123 72%)}
+canvas{display:block;width:min(100%,45vh);aspect-ratio:1;margin:auto;touch-action:none;cursor:pointer}
+input,button{font:inherit;border:1px solid #47416c;border-radius:13px;background:#090a1b;color:white;padding:14px;min-width:0}
+form{display:flex;gap:9px}input{width:55%}button{background:#69ffe0;color:#071526;font-weight:900;border:none;cursor:pointer;flex:1}
+button:active{transform:scale(.97)}#sound{flex:none;background:#24233e;color:white;font-size:13px}
+p{font-size:14px;color:#c7c6de;margin:10px 0 16px}h2{margin:0 0 6px;font-size:23px}
+ol{padding:0;max-height:430px;overflow:auto}li{padding:13px 5px;border-bottom:1px solid #292941;gap:12px}li span{flex:1;overflow-wrap:anywhere}li:first-child{color:#ffdc76}li.me{background:#292549}strong{font: bold 18px monospace}
+@media(max-width:700px){article{display:block;margin-top:12px}aside{margin-top:14px}section,aside{padding:16px}main{padding:12px 0}canvas{width:min(100%,44svh)}body.play aside{display:none}}
+</style>
+<main><header><h1>◉ ORBIT <i>RUSH</i></h1><button id="sound">Ton aus</button></header>
+<article><section>
+<div class="row"><small>ZEIT <b id="timer">30.0</b> s</small><small id="combo">0 IN FOLGE</small></div>
+<canvas width="800" height="800" aria-label="Spielring"></canvas>
+<p id="info">Tippe, wenn der Punkt im grünen Feld ist. Pink gibt doppelte Punkte!</p>
+<form><input aria-label="Spitzname" required maxlength="16" placeholder="Spitzname" autocomplete="off"><button id="go">Start ▶</button></form>
+<p id="hint">Tippen · Klicken · Leertaste</p></section>
+<aside><h2>Rangliste</h2><small id="mode">VERBINDE …</small><ol></ol><p>Pro Name zählt der beste Versuch. Nutze einen eigenen Spitznamen ohne Leerzeichen.</p></aside></article></main>
+<script>
+/*engine*/
+function simulate(seed,taps,now){
+ let angle=0,target=1.5,last=0,score=0,combo=0,feedback='',width=.55
+ const speed=t=>.0024*t+.00000004*t*t
+ for(const t of taps){
+ angle+=speed(t)-speed(last);last=t
+ const d=Math.acos(Math.cos(angle-target))
+ if(d<=width){
+ const pts=(d<=width*.3?200:100)+Math.min(combo,10)*10
+ score+=pts;combo++;feedback=(d<=width*.3?'PERFEKT ':'')+'+'+pts
+ seed=seed*16807%2147483647
+ target=angle+1.6+seed/2147483647*3.1
+ width=Math.max(.35,width-.009)
+ }else{score=Math.max(0,score-50);combo=0;feedback='DANEBEN −50'}
+ }
+ return {angle:angle+speed(now)-speed(last),target,width,score,combo,feedback,last}
+}
+/*engine*/
+const $=s=>document.querySelector(s),c=$('canvas'),ctx=c.getContext('2d'),nick=$('input'),go=$('#go'),info=$('#info'),hint=$('#hint')
+let run,start,taps=[],playing=false,busy=false,audio,on=false
+try{nick.value=localStorage.orbit||''}catch{}
+$('#sound').onclick=()=>{on=!on;$('#sound').textContent=on?'Ton an':'Ton aus';beep(540)}
+function beep(freq){
+ if(!on||!window.AudioContext)return
+ audio??=new AudioContext()
+ const a=audio.createOscillator(),g=audio.createGain()
+ a.frequency.value=freq;a.connect(g);g.connect(audio.destination);g.gain.value=.09;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.14);a.start();a.stop(audio.currentTime+.15)
+}
+async function api(url,data){
+ const r=await fetch(url,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(!r.ok)throw Error()
+ return r.json()
+}
+const offline=location.protocol==='file:'
+async function board(){
+ try{
+ const {rows,live}=offline?{rows:JSON.parse(localStorage.orbitRows||'[]')}:await api('/scores')
+ $('#mode').textContent=live?'● NEON · TOP 100':'LOKALE TESTRUNDE'
+ $('ol').replaceChildren()
+ for(const [i,r] of rows.entries()){
+ const li=document.createElement('li')
+ for(const [tag,value] of [['small',String(i+1).padStart(2,'0')],['span',r.name],['strong',r.score]]){
+ const el=document.createElement(tag);el.textContent=value;li.append(el)}
+ if(r.name.toLowerCase()===nick.value.toLowerCase())li.className='me'
+ $('ol').append(li)}
+ if(!rows.length)$('ol').textContent='Hol dir Platz 1!'
+ }catch{$('#mode').textContent='Rangliste nicht erreichbar'}
+}
+board();setInterval(()=>{if(!playing)board()},10000)
+function draw(s,t){
+ ctx.clearRect(0,0,800,800);ctx.save();ctx.translate(400,400);ctx.rotate(-Math.PI/2)
+ function arc(r,a,b,w,color,blur=0){
+ ctx.beginPath();ctx.arc(0,0,r,a,b);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.shadowColor=color;ctx.shadowBlur=blur;ctx.stroke()
+ }
+ for(let i=0;i<80;i++)arc(i%5?352:356,i*Math.PI/40,i*Math.PI/40+.006,i%5?9:20,'#666193')
+ arc(300,0,7,48,'#32325c');arc(249,0,7,2,'#51478c')
+ arc(300,s.target-s.width,s.target+s.width,48,'#60ffdb',23)
+ arc(300,s.target-s.width*.3,s.target+s.width*.3,50,'#ff57ae',18)
+ for(let i=30;i>0;i--)arc(300,s.angle-i*.024,s.angle-i*.024+.026,32-i,'rgba(161,117,255,'+(1-i/31)+')')
+ ctx.lineCap='round';arc(300,s.angle,s.angle+.001,43,'white',32);ctx.restore()
+ ctx.textAlign='center'
+ function label(txt,y,size,color){ctx.font='900 '+size+'px Arial';ctx.fillStyle=color;ctx.fillText(txt,400,y)}
+ label('P U N K T E',320,26,'#bab5e2');label(s.score,454,118,'white')
+ label(t-s.last<520&&s.feedback?s.feedback:playing?'× '+s.combo:'ORBIT RUSH',525,32,'#69ffe0')
+ $('#combo').textContent=s.combo+' IN FOLGE'
+}
+function frame(){
+ if(!playing){if(!run)draw({...simulate(1,[],0),angle:performance.now()*.001},0)}
+ else{
+ const t=Math.floor(performance.now()-start)
+ $('#timer').textContent=(Math.max(0,30000-t)/1000).toFixed(1)
+ const s=simulate(run.seed,taps,t);draw(s,t)
+ if(t>=30000)finish(s.score)
+ }
+ requestAnimationFrame(frame)
+}
+frame()
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ if(playing)return tap()
+ if(busy)return
+ nick.value=nick.value.trim()
+ if(!/^[\p{L}\p{N}_-]{1,16}$/u.test(nick.value)){hint.textContent='1–16 Zeichen · Buchstaben, Zahlen, _ oder -';return}
+ busy=true;go.disabled=nick.disabled=true;go.textContent='Lädt …'
+ try{
+ run=offline?{seed:Math.floor(Math.random()*1e9)+1}:await api('/start',{name:nick.value})
+ try{localStorage.orbit=nick.value}catch{}
+ taps=[];playing=true;start=performance.now();go.disabled=false;go.textContent='TIPPEN!'
+ document.body.className='play';info.textContent='Grün +100 · Pink +200 · Daneben −50';hint.textContent='Treffer in Folge bringen bis zu 100 Extrapunkte.'
+ }catch{go.disabled=nick.disabled=false;go.textContent='Start ▶';hint.textContent='Start fehlgeschlagen. Versuch es erneut.'}
+ busy=false
+}
+function tap(){
+ const t=Math.floor(performance.now()-start)
+ if(!playing||t<0||t>=30000||t-(taps.at(-1)??-120)<120)return
+ taps.push(t);const s=simulate(run.seed,taps,t);beep(s.combo?480+Math.min(s.combo,12)*40:135)
+}
+c.onpointerdown=tap
+go.onpointerdown=e=>{if(playing){e.preventDefault();tap()}}
+go.onclick=e=>{if(playing&&e.detail)e.preventDefault()}
+window.onkeydown=e=>{if(playing&&e.code==='Space'){e.preventDefault();if(!e.repeat)tap()}}
+async function finish(score){
+ playing=false;busy=true;go.disabled=true;document.body.className=''
+ info.textContent=score+' Punkte · '+nick.value;hint.textContent='Speichere …'
+ try{
+ if(offline){
+ let rows=JSON.parse(localStorage.orbitRows||'[]'),r=rows.find(x=>x.name.toLowerCase()===nick.value.toLowerCase())
+ if(r)r.score=Math.max(score,r.score);else rows.push({name:nick.value,score})
+ localStorage.orbitRows=JSON.stringify(rows.sort((a,b)=>b.score-a.score))
+ }else await api('/finish',{id:run.id,taps})
+ hint.textContent='Gespeichert · Schaffst du mehr?';board()
+ }catch{hint.textContent='Ergebnis konnte nicht gespeichert werden.'}
+ busy=go.disabled=nick.disabled=false;go.textContent='Nochmal ↻'
+}
+</script></html>
