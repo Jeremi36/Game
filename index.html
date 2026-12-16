@@ -23,12 +23,26 @@ nav a.active{background:#39335d;color:white}body.play nav{display:none}
 <article><section>
 <div class="row"><small>ZEIT <b id="timer">30.0</b> s</small><small id="combo">0 IN FOLGE</small></div>
 <canvas width="800" height="800" aria-label="Spielring"></canvas><div hidden id="pad"><button>←</button><button>↑</button><button>↓</button><button>→</button></div>
-<p id="info">Tippe, wenn der Punkt im grünen Feld ist. Pink zählt doppelt. <b style="color:#ffdf32">Gelb gibt 400 Punkte und +0,5 s!</b></p>
+<p id="info">Tippe, wenn der Punkt im grünen Feld ist. Pink zählt doppelt.</p>
 <form><input aria-label="Spitzname" required maxlength="16" placeholder="Spitzname" autocomplete="off"><button id="go">Start ▶</button></form>
 <p id="hint">Tippen · Klicken · Leertaste</p></section>
 <aside><h2>Rangliste</h2><small id="mode">VERBINDE …</small><ol></ol><p>Pro Name zählt der beste Versuch. Nutze einen eigenen Spitznamen ohne Leerzeichen.</p></aside></article></main>
 <script>
 /*engine*/
+const ringRadius=300,dotRadius=21.5
+// Fraction of the white disk on one side of a radial boundary.
+function diskFraction(angle){
+ const x=Math.max(-1,Math.min(1,ringRadius*Math.sin(angle)/dotRadius))
+ return .5+(Math.asin(x)+x*Math.sqrt(1-x*x))/Math.PI
+}
+function goldWidth(width){return Math.max(.030,width*.105)}
+function goldWins(d,width){
+ if(d>width*.3)return false
+ const covered=half=>diskFraction(half-d)-diskFraction(-half-d)
+ const yellow=covered(goldWidth(width))
+ const red=covered(width*.3)-yellow
+ return yellow>red+1e-10
+}
 function simulate(seed,taps,now){
  let angle=0,target=1.5,last=0,score=0,combo=0,feedback='',width=.55
  let speed=.0024, deadline=30000, hits=0
@@ -37,7 +51,7 @@ function simulate(seed,taps,now){
  angle+=speed*(t-last);last=t
  const d=Math.acos(Math.cos(angle-target))
  if(d<=width){
- const gold=d<=width*.105
+ const gold=goldWins(d,width)
  if(gold)deadline+=500
  const pts=gold?400:(d<=width*.3?200:100)+Math.min(combo,10)*10
  score+=pts;combo++;feedback=gold?'+400  +0,5 s':(d<=width*.3?'PERFEKT ':'')+'+'+pts
@@ -165,9 +179,10 @@ function draw(s,t){
  arc(300,0,7,48,'#32325c');arc(249,0,7,2,'#51478c')
  arc(300,s.target-s.width,s.target+s.width,48,'#60ffdb',23)
  arc(300,s.target-s.width*.3,s.target+s.width*.3,50,'#ff57ae',18)
- arc(300,s.target-s.width*.105,s.target+s.width*.105,58,'#ffdf32',8)
+ arc(300,s.target-goldWidth(s.width),s.target+goldWidth(s.width),58,'#ffdf32',8)
  for(let i=30;i>0;i--)arc(300,s.angle-i*.024,s.angle-i*.024+.026,32-i,'rgba(161,117,255,'+(1-i/31)+')')
- ctx.lineCap='round';arc(300,s.angle,s.angle+.001,43,'white',32);ctx.restore()
+ ctx.beginPath();ctx.arc(ringRadius*Math.cos(s.angle),ringRadius*Math.sin(s.angle),dotRadius,0,2*Math.PI)
+ ctx.fillStyle=ctx.shadowColor='white';ctx.shadowBlur=32;ctx.fill();ctx.restore()
  ctx.textAlign='center'
  function label(txt,y,size,color){ctx.font='900 '+size+'px Arial';ctx.fillStyle=color;ctx.fillText(txt,400,y)}
  label('P U N K T E',320,26,'#bab5e2');label(s.score,454,118,'white')
@@ -213,7 +228,7 @@ $('form').onsubmit=async e=>{
  if(snake){
  grid=newSnake(run.seed);queue=[];paint();$('form').hidden=true;$('form').style.display='none';$('#pad').hidden=false
  info.textContent='Frucht +100 · Mit jeder Frucht wirst du schneller.'
- }else info.textContent='Grün +100 · Pink +200 · Gelb +400 und +0,5 s · Daneben −0,5 s';if(!snake)hint.textContent='Jeder Treffer macht das Feld kleiner oder den Punkt schneller.'
+ }else info.textContent='Grün +100 · Pink +200 · Daneben −0,5 s';if(!snake)hint.textContent='Jeder Treffer macht das Feld kleiner oder den Punkt schneller.'
  }catch{go.disabled=nick.disabled=false;go.textContent='Start ▶';hint.textContent='Start fehlgeschlagen. Versuch es erneut.'}
  busy=false
 }

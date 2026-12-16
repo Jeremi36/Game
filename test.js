@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict')
 const html=require('node:fs').readFileSync('index.html','utf8')
 new Function(html.split('<script>')[1].split('</script>')[0])
-const {simulate,replay,newSnake,advance}=Function(html.split('/*engine*/')[1]+';return {simulate,replay,newSnake,advance}')()
+const {simulate,replay,newSnake,advance,goldWins}=Function(html.split('/*engine*/')[1]+';return {simulate,replay,newSnake,advance,goldWins}')()
 const gold=simulate(1,[625],625)
 assert.equal(gold.score,400)
 assert.equal(gold.deadline,30500)
@@ -17,4 +17,8 @@ const g=newSnake(1)
 advance(g,1);advance(g,2);advance(g,3)
 assert(!g.over)
 g.body=[19,20,38,37,36];g.dir=2;advance(g,1);assert(g.over)
+assert(goldWins(0,.24))
+assert(!goldWins(.0299,.285)) // Center inside yellow, but more red area.
+assert(!goldWins(.55*.105,.55)) // Tie goes to red.
+assert.equal(simulate(1,[650],650).deadline,30000)
 console.log('Rules OK')

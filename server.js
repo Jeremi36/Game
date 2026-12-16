@@ -10,7 +10,7 @@ async function init(){
  http.createServer(async(req,res)=>{
  const send=(data,status=200)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
  try{
- if(req.url==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(html)}
+ if(req.url.split('?')[0]==='/'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(html)}
  if(req.url==='/health')return send({ok:true})
  const board=req.url==='/snake-scores'?'snake':'orbit'
  if(req.url==='/scores'||req.url==='/snake-scores')return send({live:!!db,rows:db?(await db.query('SELECT name,score FROM '+board+'_scores ORDER BY score DESC,nickname LIMIT 100')).rows:[...local[board].values()].sort((a,b)=>b.score-a.score)})
